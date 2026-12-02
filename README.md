@@ -45,7 +45,7 @@ npm ci
 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-Abre [Librería Independencia en modo local](http://127.0.0.1:5173). Usa `127.0.0.1` en ambos servicios para que las cookies de sesión y la configuración de CORS coincidan.
+Abre [Librería Independencia en localhost](http://localhost:5173) o en [127.0.0.1](http://127.0.0.1:5173). El frontend usa el mismo nombre de host para la API y las cookies de sesión. Si tu archivo `.env` define `SANCTUM_STATEFUL_DOMAINS`, incluye `localhost:5173` y `127.0.0.1:5173` en la lista.
 
 ## Datos de demostración
 

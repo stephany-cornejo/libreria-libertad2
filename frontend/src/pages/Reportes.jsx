@@ -107,7 +107,7 @@ export default function Reportes({ perfil }) {
   const [filtroEstado, setFiltroEstado] = useState('');
   const [filtroCategoria, setFiltroCategoria] = useState('');
   const [categorias, setCategorias] = useState([]);
-  const [datos, setDatos] = useState({});
+  const [datos, setDatos] = useState(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
   const [exportando, setExportando] = useState(null);
@@ -116,6 +116,11 @@ export default function Reportes({ perfil }) {
   const usaPeriodo = pestana !== 'existencias';
   const errorPeriodo = usaPeriodo ? validarPeriodo(periodo) : null;
   const [hoy] = useState(() => fechaIso(new Date()));
+  const claveConsulta = JSON.stringify(
+    usaPeriodo
+      ? [pestana, periodo.desde, periodo.hasta]
+      : [pestana, filtroEstado, filtroCategoria]
+  );
 
   useEffect(() => {
     api.get('/api/categorias').then(({ data }) => setCategorias(data)).catch(() => setCategorias([]));
@@ -123,6 +128,11 @@ export default function Reportes({ perfil }) {
 
   // Consulta los datos de la pestaña activa cuando cambian el periodo o los filtros.
   useEffect(() => {
+    setDatos(null);
+    setError('');
+    setAviso(null);
+    setCargando(!errorPeriodo);
+
     if (errorPeriodo) return undefined;
 
     const controlador = new AbortController();
@@ -147,21 +157,38 @@ export default function Reportes({ perfil }) {
     };
 
     const espera = setTimeout(() => {
-      setCargando(true);
       consultas[pestana]()
-        .then((resultado) => { setDatos((actual) => ({ ...actual, [pestana]: resultado })); setError(''); })
+        .then((resultado) => {
+          if (!controlador.signal.aborted) {
+            setDatos({
+              clave: claveConsulta,
+              resultado,
+            });
+            setError('');
+          }
+        })
         .catch((fallo) => {
-          if (!controlador.signal.aborted) setError(detalleError(fallo, 'No se pudo cargar el reporte.'));
+          if (!controlador.signal.aborted) {
+            setDatos(null);
+            setError(
+              detalleError(fallo, 'No se pudo cargar el reporte.')
+            );
+          }
         })
         .finally(() => {
-          if (!controlador.signal.aborted) setCargando(false);
+          if (!controlador.signal.aborted) {
+            setCargando(false);
+          }
         });
     }, 250);
 
     return () => { clearTimeout(espera); controlador.abort(); };
-  }, [pestana, periodo.desde, periodo.hasta, filtroEstado, filtroCategoria, errorPeriodo]);
+  }, [pestana, periodo.desde, periodo.hasta, filtroEstado, filtroCategoria, errorPeriodo, claveConsulta]);
 
-  const actual = datos[pestana];
+  const actual = 
+      !errorPeriodo && datos?.clave === claveConsulta
+      ? datos.resultado
+      : null;
   const documento = useMemo(() => {
     if (!actual) return null;
     switch (pestana) {
@@ -195,6 +222,7 @@ export default function Reportes({ perfil }) {
   }
 
   async function exportar(extension) {
+    if (desactivarExportacion) return;
     setExportando(extension);
     setAviso(null);
     try {
@@ -220,7 +248,7 @@ export default function Reportes({ perfil }) {
     { clave: 'salidas', etiqueta: 'Unidades que salieron', color: SERIES.secundaria },
   ];
 
-  const desactivarExportacion = !documento || cargando || Boolean(errorPeriodo) || exportando !== null;
+  const desactivarExportacion = !documento || cargando || Boolean(errorPeriodo) || Boolean(error) || exportando !== null;
   const contexto = documento && (documento.periodo ? `Periodo: ${describirPeriodo(documento.periodo)}` : 'Existencias al momento de la consulta');
 
   return (
