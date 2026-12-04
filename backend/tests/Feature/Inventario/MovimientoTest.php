@@ -9,6 +9,8 @@ use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CreaDatosDeInventario;
 use Tests\TestCase;
+use App\Services\InventarioService;
+use Illuminate\Validation\ValidationException;
 
 class MovimientoTest extends TestCase
 {
@@ -383,6 +385,81 @@ class MovimientoTest extends TestCase
         $this->postJson('/api/movimientos/entradas', [
             'producto_id' => $producto->id, 'concepto' => 'reposicion', 'cantidad' => 1,
         ])->assertForbidden();
+    }
+
+    public function test_una_referencia_duplicada_revierte_el_stock(): void
+    {
+        $admin = $this->comoAdministrador();
+        $producto = $this->crearProducto(stockInicial: 20);
+        $servicio = app(InventarioService::class);
+
+        $datos = [
+            'producto_id' => $producto->id,
+            'concepto' => 'venta',
+            'cantidad' => 5,
+            'referencia' => 'FAC-100',
+        ];
+
+        $servicio->registrar($admin, $datos);
+
+        $this->assertSame(15, $producto->refresh()->stock);
+
+        $movimientosPrevios = Movimiento::count();
+
+        try {
+            $servicio->registrar($admin, $datos);
+
+            $this->fail('Se permitió registrar una referencia duplicada.');
+        } catch (ValidationException $excepcion) {
+            $this->assertSame(422, $excepcion->status);
+
+            $this->assertSame(
+                ['Ya existe un movimiento con esa referencia.'],
+                $excepcion->errors()['referencia']
+            );
+        }
+
+        $this->assertSame(15, $producto->refresh()->stock);
+
+        $this->assertSame(
+            $movimientosPrevios,
+            Movimiento::count()
+        );
+
+        $this->assertSame(
+            1,
+            Movimiento::where('referencia', 'FAC-100')->count()
+        );
+    }
+
+    public function test_la_api_devuelve_422_ante_una_referencia_duplicada(): void
+    {
+        $this->comoAdministrador();
+
+        $producto = $this->crearProducto(stockInicial: 20);
+
+        $datos = [
+            'producto_id' => $producto->id,
+            'concepto' => 'venta',
+            'cantidad' => 5,
+            'referencia' => 'FAC-200',
+        ];
+
+        $this->postJson('/api/movimientos/salidas', $datos)
+            ->assertCreated();
+
+        $this->postJson('/api/movimientos/salidas', $datos)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'referencia' => 'Ya existe un movimiento con esa referencia.',
+            ]);
+
+        $this->assertSame(15, $producto->refresh()->stock);
+
+        $this->assertSame(
+            1,
+            Movimiento::where('referencia', 'FAC-200')->count()
+        );
     }
 
     // ---------------------------------------------------------------

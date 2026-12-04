@@ -10,6 +10,7 @@ use App\Models\Proveedor;
 use App\Models\User;
 use App\Support\ZonaHoraria;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -49,34 +50,56 @@ class InventarioService
 
         $this->verificarReglas($usuario, $concepto, $datos);
 
-        return DB::transaction(function () use ($usuario, $concepto, $datos) {
-            $producto = Producto::query()->lockForUpdate()->findOrFail($datos['producto_id']);
+        try {
+            return DB::transaction(function () use ($usuario, $concepto, $datos) {
+                $producto = Producto::query()->lockForUpdate()->findOrFail($datos['producto_id']);
 
-            $cantidad = (int) $datos['cantidad'];
-            $stockAnterior = $producto->stock;
-            $stockResultante = $this->calcularStock($concepto->tipo(), $stockAnterior, $cantidad);
+                $cantidad = (int) $datos['cantidad'];
+                $stockAnterior = $producto->stock;
+                $stockResultante = $this->calcularStock(
+                    $concepto->tipo(),
+                    $stockAnterior,
+                    $cantidad
+                );
 
-            $producto->forceFill(['stock' => $stockResultante])->save();
+                $producto->forceFill(['stock' => $stockResultante])->save();
 
-            return Movimiento::create([
-                'producto_id' => $producto->id,
-                'proveedor_id' => $datos['proveedor_id'] ?? null,
-                'usuario_id' => $usuario->id,
-                'tipo' => $concepto->tipo(),
-                'concepto' => $concepto,
-                'cantidad' => $cantidad,
-                'stock_anterior' => $stockAnterior,
-                'stock_resultante' => $stockResultante,
-                'precio_unitario' => $this->precioUnitario($concepto, $producto, $datos),
-                'fecha' => ZonaHoraria::enBase(
-                    isset($datos['fecha'])
-                        ? Carbon::parse($datos['fecha'], ZonaHoraria::app())
-                        : ZonaHoraria::ahora()
-                ),
-                'referencia' => $datos['referencia'] ?? null,
-                'motivo' => $this->motivo($concepto, $datos),
-            ]);
-        }, attempts: 3);
+                return Movimiento::create([
+                    'producto_id' => $producto->id,
+                    'proveedor_id' => $datos['proveedor_id'] ?? null,
+                    'usuario_id' => $usuario->id,
+                    'tipo' => $concepto->tipo(),
+                    'concepto' => $concepto,
+                    'cantidad' => $cantidad,
+                    'stock_anterior' => $stockAnterior,
+                    'stock_resultante' => $stockResultante,
+                    'precio_unitario' => $this->precioUnitario($concepto, $producto, $datos),
+                    'fecha' => ZonaHoraria::enBase(
+                        isset($datos['fecha'])
+                            ? Carbon::parse($datos['fecha'], ZonaHoraria::app())
+                            : ZonaHoraria::ahora()
+                    ),
+                    'referencia' => $datos['referencia'] ?? null,
+                    'motivo' => $this->motivo($concepto, $datos),
+                ]);
+            }, attempts: 3);
+        } catch (UniqueConstraintViolationException $excepcion) {
+            $detalle = (string) ($excepcion->errorInfo[2] ?? '');
+
+            if (
+                isset($datos['referencia']) &&
+                (
+                    str_contains($detalle, 'movimientos_referencia_unique') ||
+                    str_contains($detalle, 'movimientos.referencia')
+                )
+            ) {
+                throw ValidationException::withMessages([
+                    'referencia' => 'Ya existe un movimiento con esa referencia.',
+                ]);
+            }
+
+            throw $excepcion;
+        }
     }
 
     private function verificarReglas(User $usuario, ConceptoMovimiento $concepto, array $datos): void
