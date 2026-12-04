@@ -312,6 +312,69 @@ class MovimientoTest extends TestCase
         $this->assertDatabaseHas('movimientos', ['producto_id' => $producto->id, 'fecha' => '2026-01-15 09:30:00']);
     }
 
+    public function test_normaliza_las_fechas_de_movimientos_a_la_zona_de_la_base(): void
+    {
+        config([
+            'app.timezone' => 'UTC',
+            'inventario.zona_horaria' => 'America/El_Salvador',
+        ]);
+
+        $this->comoAdministrador();
+        $producto = $this->crearProducto();
+
+        $fechas = [
+            '2026-01-15T09:30:00-06:00',
+            '2026-01-15T15:30:00Z',
+            '2026-01-15T16:30:00+01:00',
+        ];
+
+        foreach ($fechas as $fecha) {
+            $respuesta = $this->postJson('/api/movimientos/entradas', [
+                'producto_id' => $producto->id,
+                'concepto' => 'reposicion',
+                'cantidad' => 1,
+                'fecha' => $fecha,
+            ])->assertCreated();
+
+            $this->assertDatabaseHas('movimientos', [
+                'id' => $respuesta->json('id'),
+                'fecha' => '2026-01-15 15:30:00',
+            ]);
+        }
+
+        $this->assertSame(3, $producto->refresh()->stock);
+    }
+
+    public function test_utiliza_la_fecha_actual_cuando_no_se_proporciona(): void
+    {
+        config([
+            'app.timezone' => 'UTC',
+            'inventario.zona_horaria' => 'America/El_Salvador',
+        ]);
+
+        $this->travelTo(
+            \Illuminate\Support\Carbon::parse(
+                '2026-01-15T09:30:00-06:00'
+            )
+        );
+
+        $this->comoAdministrador();
+        $producto = $this->crearProducto();
+
+        $respuesta = $this->postJson('/api/movimientos/entradas', [
+            'producto_id' => $producto->id,
+            'concepto' => 'reposicion',
+            'cantidad' => 1,
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('movimientos', [
+            'id' => $respuesta->json('id'),
+            'fecha' => '2026-01-15 15:30:00',
+        ]);
+
+        $this->travelBack();
+    }
+
     public function test_un_usuario_inactivo_no_registra_movimientos(): void
     {
         $producto = $this->crearProducto();

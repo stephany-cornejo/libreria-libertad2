@@ -8,6 +8,7 @@ use App\Models\Movimiento;
 use App\Models\Producto;
 use App\Models\Proveedor;
 use App\Models\User;
+use App\Support\ZonaHoraria;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -67,7 +68,11 @@ class InventarioService
                 'stock_anterior' => $stockAnterior,
                 'stock_resultante' => $stockResultante,
                 'precio_unitario' => $this->precioUnitario($concepto, $producto, $datos),
-                'fecha' => isset($datos['fecha']) ? Carbon::parse($datos['fecha']) : now(),
+                'fecha' => ZonaHoraria::enBase(
+                    isset($datos['fecha'])
+                        ? Carbon::parse($datos['fecha'], ZonaHoraria::app())
+                        : ZonaHoraria::ahora()
+                ),
                 'referencia' => $datos['referencia'] ?? null,
                 'motivo' => $this->motivo($concepto, $datos),
             ]);
