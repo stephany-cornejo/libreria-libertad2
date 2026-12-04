@@ -82,6 +82,69 @@ class ReportesDetalladosTest extends TestCase
         $this->getJson('/api/reportes/rotacion?desde=2026-11-01&hasta=2026-11-30&limite=1')->assertJsonCount(1, 'productos');
     }
 
+    public function test_ultima_venta_respeta_el_cierre_del_periodo(): void
+    {
+        config(['inventario.zona_horaria' => 'America/El_Salvador']);
+
+        $admin = $this->comoAdministrador();
+        $servicio = app(InventarioService::class);
+
+        $producto = $this->crearProducto(
+            ['codigo' => 'HIS', 'precio' => '10.00'],
+            stockInicial: 20
+        );
+
+        // Venta anterior al periodo consultado.
+        $servicio->registrar($admin, [
+            'producto_id' => $producto->id,
+            'concepto' => 'venta',
+            'cantidad' => 2,
+            'fecha' => '2026-10-25T16:00:00Z',
+        ]);
+
+        // Venta posterior al periodo consultado.
+        $servicio->registrar($admin, [
+            'producto_id' => $producto->id,
+            'concepto' => 'venta',
+            'cantidad' => 3,
+            'fecha' => '2026-11-10T16:00:00Z',
+        ]);
+
+        $this->getJson(
+            '/api/reportes/rotacion?desde=2026-11-01&hasta=2026-11-05'
+        )
+            ->assertOk()
+            ->assertJsonCount(1, 'productos')
+            ->assertJsonPath('productos.0.codigo', 'HIS')
+            ->assertJsonPath('productos.0.unidades_vendidas', 0)
+            ->assertJsonPath(
+                'productos.0.ultima_venta',
+                '2026-10-25T16:00:00Z'
+            )
+            ->assertJsonPath('productos.0.dias_sin_venta', 11);
+
+        // Antes de la primera venta del producto.
+        $this->getJson(
+            '/api/reportes/rotacion?desde=2026-10-01&hasta=2026-10-20'
+        )
+            ->assertOk()
+            ->assertJsonPath('productos.0.unidades_vendidas', 0)
+            ->assertJsonPath('productos.0.ultima_venta', null)
+            ->assertJsonPath('productos.0.dias_sin_venta', null);
+
+        // Periodo que incluye la segunda venta.
+        $this->getJson(
+            '/api/reportes/rotacion?desde=2026-11-01&hasta=2026-11-15'
+        )
+            ->assertOk()
+            ->assertJsonPath('productos.0.unidades_vendidas', 3)
+            ->assertJsonPath(
+                'productos.0.ultima_venta',
+                '2026-11-10T16:00:00Z'
+            )
+            ->assertJsonPath('productos.0.dias_sin_venta', 5);
+    }
+
     public function test_reporte_de_movimientos_incluye_todos_los_dias_del_periodo(): void
     {
         $admin = $this->comoAdministrador();

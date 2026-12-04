@@ -188,7 +188,8 @@ class ReporteInventarioService
         $ultimaVenta = Movimiento::query()
             ->selectRaw('MAX(fecha)')
             ->whereColumn('movimientos.producto_id', 'productos.id')
-            ->where('concepto', ConceptoMovimiento::Venta);
+            ->where('concepto', ConceptoMovimiento::Venta)
+            ->where('fecha', '<=', ZonaHoraria::enBase($hasta));
 
         $productos = DB::table('productos')
             ->join('categorias', 'categorias.id', '=', 'productos.categoria_id')
