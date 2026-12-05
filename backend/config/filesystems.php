@@ -47,6 +47,21 @@ return [
             'report' => false,
         ],
 
+        // Bucket privado compatible con S3 (AWS S3, Cloudflare R2, DigitalOcean Spaces…) para
+        // guardar los respaldos fuera del servidor. Se activa con RESPALDO_DISCO=respaldos.
+        'respaldos' => [
+            'driver' => 's3',
+            'key' => env('RESPALDO_S3_KEY'),
+            'secret' => env('RESPALDO_S3_SECRET'),
+            'region' => env('RESPALDO_S3_REGION', 'auto'),
+            'bucket' => env('RESPALDO_S3_BUCKET'),
+            'endpoint' => env('RESPALDO_S3_ENDPOINT'),
+            'use_path_style_endpoint' => (bool) env('RESPALDO_S3_PATH_STYLE', false),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

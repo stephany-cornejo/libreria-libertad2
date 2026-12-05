@@ -1,2 +1,4 @@
 
 .githooks/* text eol=lf
+Dockerfile text eol=lf
+Caddyfile text eol=lf

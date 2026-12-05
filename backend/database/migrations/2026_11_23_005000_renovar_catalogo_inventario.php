@@ -1,27 +1,27 @@
 <?php
 
-use Database\Seeders\InventarioSeeder;
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Support\Facades\DB;
 
+/*
+ * Esta migración borraba categorías, proveedores, productos y movimientos y los
+ * reemplazaba por los datos de demostración en cualquier base que ya tuviera datos.
+ * Al desplegar sobre una base real eso destruía el inventario, así que la carga de
+ * datos demo quedó separada en un comando explícito:
+ *
+ *     php artisan inventario:cargar-demo               (agrega los datos demo)
+ *     php artisan inventario:cargar-demo --reemplazar  (respalda y reemplaza el inventario)
+ *
+ * Se conserva el archivo para que las bases donde ya se ejecutó mantengan el mismo
+ * historial de migraciones. Ya no modifica datos.
+ */
 return new class extends Migration {
     public function up(): void
     {
-        // Una instalación vacía carga el inventario después de crear su primer administrador.
-        if (!DB::table('users')->exists() && !DB::table('productos')->exists()
-            && !DB::table('proveedores')->exists() && !DB::table('categorias')->exists()) {
-            return;
-        }
-        DB::transaction(function () {
-            foreach (['movimientos', 'productos', 'proveedores', 'categorias'] as $tabla) {
-                DB::table($tabla)->delete();
-            }
-            app(InventarioSeeder::class)->setContainer(app())->run();
-        });
+        //
     }
 
     public function down(): void
     {
-        throw new RuntimeException('El inventario anterior se recupera desde su copia de seguridad.');
+        //
     }
 };

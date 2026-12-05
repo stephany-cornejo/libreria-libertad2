@@ -1,8 +1,7 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// En Vercel no hay schedule:run: el respaldo diario lo programa vercel.json (Vercel Cron →
+// /api/cron/respaldo). Esta tarea sirve si la aplicación corre en un servidor con cron.
+Schedule::command('respaldo:crear')->dailyAt('02:30')->withoutOverlapping()->onOneServer();

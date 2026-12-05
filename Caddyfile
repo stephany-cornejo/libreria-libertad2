@@ -1,0 +1,22 @@
+{
+	frankenphp
+	admin off
+}
+
+# Vercel termina HTTPS y reenvía el tráfico al puerto $PORT del contenedor.
+:{$PORT:80} {
+	root * /app/public
+	encode zstd gzip
+
+	# Archivos ocultos (.htaccess…): nunca se sirven.
+	@ocultos path /.*
+	respond @ocultos 404
+
+	# Recursos del build con hash en el nombre: caché de un año.
+	@assets path /spa/assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+
+	php_server {
+		try_files {path} index.php
+	}
+}

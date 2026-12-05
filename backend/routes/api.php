@@ -13,6 +13,15 @@ use App\Models\Rol;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
+// Respaldo diario de Vercel Cron; se autentica con CRON_SECRET, no con sesión.
+Route::get('/cron/respaldo', \App\Http\Controllers\Api\RespaldoProgramadoController::class)
+    ->middleware('throttle:5,60');
+
+// Versión desplegada: el script de publicación espera a que coincida con la etiqueta publicada.
+Route::get('/version', fn () => response()->json([
+    'commit' => substr((string) config('app.version'), 0, 12) ?: null,
+]))->withoutMiddleware('throttle:api');
+
 Route::middleware(['auth:sanctum', 'rol'])->group(function () {
     Route::get('/perfil', function (Request $request) {
         $usuario = $request->user()->loadMissing('rol');

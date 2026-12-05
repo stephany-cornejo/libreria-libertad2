@@ -1,0 +1,4 @@
+# Vercel CLI: proyecto vinculado y variables bajadas con "vercel env pull"
+.vercel
+.env*
+!.env*.example
