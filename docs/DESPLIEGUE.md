@@ -48,6 +48,8 @@ Vercel no tiene IP fija en los planes básicos, así que el MySQL debe aceptar c
    - `RESPALDO_S3_*`.
    - `CRON_SECRET`: genéralo con `php -r "echo bin2hex(random_bytes(24));"`.
 
+   Marca como **Sensitive** (tipo *Secret*) solo `APP_KEY`, `CRON_SECRET`, `DB_PASSWORD`, `RESPALDO_S3_KEY` y `RESPALDO_S3_SECRET`; el resto, como valores normales (*Config*). Vercel no deja volver a leer un valor *Secret*: guarda esos cinco también en tu `backend/.env.production` y en un gestor de contraseñas.
+
    **No cargues las credenciales de producción en el entorno Preview.** Así, una vista previa nunca puede tocar la base real. Si quieres vistas previas funcionales, apúntalas a otra base y usa otro `APP_KEY`.
 4. En **Settings → Domains**, agrega el dominio y crea en tu proveedor de DNS el registro que Vercel indique. Vercel emite el certificado HTTPS.
 5. Guarda una copia de `APP_KEY` y de las credenciales fuera de Vercel.
@@ -60,6 +62,8 @@ Instala la [CLI de Vercel](https://vercel.com/docs/cli) y, desde la raíz del re
 vercel link
 vercel env pull backend/.env.production --environment=production
 ```
+
+`vercel env pull` trae los valores *Config*, pero los *Secret* llegan como `[SENSITIVE]`: reemplázalos a mano en `backend/.env.production` por los valores reales (los que guardaste en el gestor de contraseñas). `publicar.ps1` se niega a continuar mientras quede alguno sin reemplazar. No vuelvas a ejecutar `vercel env pull` sobre un archivo ya completo, porque lo sobrescribe.
 
 `backend/.env.production` está en `.gitignore`. Todos los comandos siguientes se ejecutan desde `backend` y llevan `--env=production`, así que usan esas variables. Necesitas PHP 8.4 con `pdo_mysql` y Composer.
 

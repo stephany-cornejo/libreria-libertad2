@@ -5,7 +5,7 @@ Publica en Vercel una versión aprobada sin perder datos ni adjuntos.
 .DESCRIPTION
 Vercel no da consola en el servidor, así que los pasos de base de datos se ejecutan desde este
 equipo contra la base de producción, con las variables de backend/.env.production
-(vercel env pull backend/.env.production --environment=production).
+(vercel env pull trae los valores normales; los Secret se completan a mano, ver docs/DESPLIEGUE.md).
 
 1. Cambia a la etiqueta aprobada e instala las dependencias de PHP.
 2. Ensaya la actualización sobre la base de ensayo (respaldo:ensayar).
@@ -55,9 +55,11 @@ $script:Php = $Php
 
 if (git status --porcelain --untracked-files=no) { throw 'Hay cambios sin confirmar. Guárdalos antes de publicar.' }
 $entorno = Join-Path $PSScriptRoot 'backend/.env.production'
-if (!(Test-Path $entorno)) { throw 'Falta backend/.env.production. Ejecuta: vercel env pull backend/.env.production --environment=production' }
+if (!(Test-Path $entorno)) { throw 'Falta backend/.env.production. Ejecuta vercel env pull backend/.env.production --environment=production y completa los valores Secret (docs/DESPLIEGUE.md).' }
 $url = ((Get-Content $entorno | Where-Object { $_ -match '^APP_URL=' }) -replace '^APP_URL=', '').Trim('"', ' ').TrimEnd('/')
 if ($url -notmatch '^https://') { throw "APP_URL de backend/.env.production debe usar https:// ($url)." }
+$sinCompletar = Get-Content $entorno | Where-Object { $_ -match '^(APP_KEY|CRON_SECRET|DB_HOST|DB_USERNAME|DB_PASSWORD|RESPALDO_S3_KEY|RESPALDO_S3_SECRET)=\s*("?\[SENSITIVE\]"?)?\s*$' } | ForEach-Object { ($_ -split '=')[0] }
+if ($sinCompletar) { throw "Completa en backend/.env.production los valores reales de: $($sinCompletar -join ', ') (vercel env pull no trae los valores Secret)." }
 
 $ramaOriginal = git rev-parse --abbrev-ref HEAD
 $enMantenimiento = $false
