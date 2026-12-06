@@ -54,6 +54,14 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // Proxies del hosting que envían X-Forwarded-*: '*' o lista separada por comas. Vacío = ninguno.
+    'proxies_confiables' => env('TRUSTED_PROXIES'),
+
+    // Commit desplegado: VERCEL_GIT_COMMIT_SHA si Vercel construye desde GitHub, o el archivo
+    // backend/VERSION que escribe publicar.ps1 al publicar desde una PC.
+    'version' => env('VERCEL_GIT_COMMIT_SHA', env('APP_VERSION'))
+        ?: (is_file(base_path('VERSION')) ? trim((string) file_get_contents(base_path('VERSION'))) : null),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

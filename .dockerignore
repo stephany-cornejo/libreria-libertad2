@@ -1,0 +1,18 @@
+# Nada de secretos, dependencias locales ni datos en la imagen.
+.git
+**/.env
+**/.env.*
+!backend/.env.example
+**/node_modules
+backend/vendor
+backend/tests
+backend/database/*.sqlite
+backend/public/spa
+backend/public/storage
+backend/bootstrap/cache/*.php
+# Respaldos, sesiones, vistas compiladas y logs locales
+backend/storage/app/*
+backend/storage/framework/*
+backend/storage/logs/*
+frontend/dist
+docs
