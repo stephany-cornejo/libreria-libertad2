@@ -11,7 +11,8 @@ equipo contra la base de producción, con las variables de backend/.env.producti
 2. Ensaya la actualización sobre la base de ensayo (respaldo:ensayar).
 3. Activa el modo mantenimiento (compartido por todas las instancias), guarda la huella y respalda.
 4. Migra la base de producción.
-5. Publica: empuja la etiqueta a la rama de producción de Vercel y espera a que esté activa.
+5. Publica desde este equipo: sube a Vercel los archivos de la etiqueta (solo lo confirmado en git,
+   nunca los .env locales) con "vercel deploy --prod" y espera a que esté activa.
 6. Comprueba que los datos y adjuntos no cambiaron y verifica la configuración.
 7. Desactiva el modo mantenimiento.
 Si algo falla, la aplicación queda en mantenimiento y se muestra cómo volver atrás.
@@ -22,10 +23,9 @@ Si algo falla, la aplicación queda en mantenimiento y se muestra cómo volver a
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Version,
-    [string]$RamaProduccion = 'produccion',
     [switch]$SinEnsayo,
     [switch]$Simular,
-    [int]$EsperaMinutos = 20,
+    [int]$EsperaMinutos = 10,
     [string]$Php
 )
 $ErrorActionPreference = 'Stop'
@@ -60,6 +60,13 @@ $url = ((Get-Content $entorno | Where-Object { $_ -match '^APP_URL=' }) -replace
 if ($url -notmatch '^https://') { throw "APP_URL de backend/.env.production debe usar https:// ($url)." }
 $sinCompletar = Get-Content $entorno | Where-Object { $_ -match '^(APP_KEY|CRON_SECRET|DB_HOST|DB_USERNAME|DB_PASSWORD|RESPALDO_S3_KEY|RESPALDO_S3_SECRET)=\s*("?\[SENSITIVE\]"?)?\s*$' } | ForEach-Object { ($_ -split '=')[0] }
 if ($sinCompletar) { throw "Completa en backend/.env.production los valores reales de: $($sinCompletar -join ', ') (vercel env pull no trae los valores Secret)." }
+$proyectoVercel = Join-Path $PSScriptRoot '.vercel/project.json'
+if (!$Simular) {
+    if (!(Get-Command vercel -ErrorAction SilentlyContinue)) { throw 'Falta la CLI de Vercel. Instálala con: npm i -g vercel' }
+    if (!(Test-Path $proyectoVercel)) { throw 'Esta carpeta no está vinculada a Vercel. Ejecuta: vercel link' }
+    Invoke-Nativo vercel whoami
+    if ($LASTEXITCODE) { throw 'La CLI de Vercel no tiene sesión. Ejecuta: vercel login' }
+}
 
 $ramaOriginal = git rev-parse --abbrev-ref HEAD
 $enMantenimiento = $false
@@ -98,11 +105,29 @@ try {
     if ($Simular) {
         Write-Warning "Simulación: no se publica $Version en Vercel."
     } else {
-        Paso "Publicación en Vercel (rama $RamaProduccion)"
-        Invoke-Nativo git push --force origin "${commit}:refs/heads/$RamaProduccion"
-        if ($LASTEXITCODE) { throw "No se pudo actualizar la rama $RamaProduccion." }
-        $empujado = $true
+        Paso 'Publicación en Vercel desde este equipo'
         $corto = $commit.Substring(0, 12)
+        # Se sube una copia limpia de la etiqueta: solo archivos confirmados en git, sin .env,
+        # base local, vendor ni node_modules. Vercel construye el Dockerfile con ella.
+        $carpeta = Join-Path ([IO.Path]::GetTempPath()) "libreria-publicar-$corto"
+        if (Test-Path $carpeta) { Remove-Item $carpeta -Recurse -Force }
+        New-Item -ItemType Directory -Path (Join-Path $carpeta '.vercel') | Out-Null
+        Copy-Item $proyectoVercel (Join-Path $carpeta '.vercel/project.json')
+        Invoke-Nativo git archive --format=tar -o "$carpeta.tar" $commit
+        if ($LASTEXITCODE) { throw 'No se pudo exportar la versión.' }
+        Invoke-Nativo (Join-Path $env:SystemRoot 'System32\tar.exe') -xf "$carpeta.tar" -C $carpeta
+        if ($LASTEXITCODE) { throw 'No se pudo preparar la copia para Vercel.' }
+        # Con este archivo, /api/version dice qué commit está activo.
+        [IO.File]::WriteAllText((Join-Path $carpeta 'backend/VERSION'), $commit)
+        Push-Location $carpeta
+        try {
+            Invoke-Nativo vercel deploy --prod --yes
+            if ($LASTEXITCODE) { throw "Vercel no pudo construir o publicar $Version. Producción sigue con la versión anterior." }
+        } finally {
+            Pop-Location
+            Remove-Item $carpeta, "$carpeta.tar" -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        $empujado = $true
         $limite = (Get-Date).AddMinutes($EsperaMinutos)
         do {
             Start-Sleep -Seconds 15
@@ -128,7 +153,7 @@ try {
     Write-Host "`n!!  $($_.Exception.Message)" -ForegroundColor Red
     if ($enMantenimiento) {
         Write-Host '    La aplicación sigue en mantenimiento. Para volver atrás:' -ForegroundColor Yellow
-        if ($empujado) { Write-Host '    - en Vercel, Deployments: "Instant Rollback" al despliegue anterior;' -ForegroundColor Yellow }
+        if ($empujado) { Write-Host '    - código: vercel rollback (o en Vercel, Deployments: "Instant Rollback" al despliegue anterior);' -ForegroundColor Yellow }
         Write-Host '    - si la migración dañó datos: cd backend; php artisan respaldo:restaurar previo-publicacion-<fecha>.json.gz --env=production' -ForegroundColor Yellow
         Write-Host '      (php artisan respaldo:restaurar --listar --env=production muestra los disponibles);' -ForegroundColor Yellow
         Write-Host '    - al terminar: php artisan up --env=production' -ForegroundColor Yellow

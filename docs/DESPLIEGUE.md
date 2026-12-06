@@ -23,7 +23,7 @@ Navegador ──HTTPS──► Vercel (dominio propio)
 
 | Servicio | Para qué | Requisitos |
 |---|---|---|
-| **Vercel** | Aplicación y dominio con HTTPS | Proyecto conectado a GitHub. |
+| **Vercel** | Aplicación y dominio con HTTPS | Proyecto vinculado desde la PC con la CLI de Vercel. No hace falta conectarlo a GitHub: se publica desde la PC. |
 | **MySQL gestionado** | Base de datos | MySQL 8 de verdad: las migraciones usan claves foráneas y `ALTER TABLE` de MySQL. Evita compatibles como TiDB o Vitess. Por ejemplo, Aiven o DigitalOcean Managed MySQL, en una región del este de EE. UU. cerca de las funciones de Vercel. Dos bases: producción y ensayo. Conexión con TLS. |
 | **Bucket S3 privado** | Respaldos | Cloudflare R2, AWS S3 o DigitalOcean Spaces. Crea una clave con acceso solo a ese bucket. |
 
@@ -39,8 +39,8 @@ Vercel no tiene IP fija en los planes básicos, así que el MySQL debe aceptar c
 
 ### 2. Proyecto en Vercel
 
-1. En Vercel, **Add New → Project** e importa `stephany-cornejo/libreria-libertad2`. Deja la raíz del proyecto en `/`: Vercel detecta `vercel.json` y el `Dockerfile`.
-2. En **Settings → Git → Production Branch** escribe `produccion`. Así, un push a `main` crea una vista previa y solo `publicar.ps1` publica en producción.
+1. Instala la [CLI de Vercel](https://vercel.com/docs/cli) (`npm i -g vercel`), inicia sesión con `vercel login` y, desde la raíz del repositorio, crea y vincula el proyecto con `vercel link`. Vercel detecta `vercel.json` y el `Dockerfile`.
+2. No conectes el repositorio de GitHub al proyecto: así ningún push publica nada, y solo `publicar.ps1` publica en producción, desde la PC. Si algún día se conecta, desactiva los despliegues automáticos de producción.
 3. En **Settings → Environment Variables**, entorno **Production**, carga las variables de [`backend/.env.production.example`](../backend/.env.production.example) con los valores reales:
    - `APP_KEY`: genérala con `php artisan key:generate --show`.
    - `APP_URL` y `SANCTUM_STATEFUL_DOMAINS`.
@@ -56,7 +56,7 @@ Vercel no tiene IP fija en los planes básicos, así que el MySQL debe aceptar c
 
 ### 3. Variables en tu equipo
 
-Instala la [CLI de Vercel](https://vercel.com/docs/cli) y, desde la raíz del repositorio:
+En cada PC que vaya a publicar, instala la CLI de Vercel, inicia sesión y, desde la raíz del repositorio:
 
 ```powershell
 vercel link
@@ -108,11 +108,11 @@ Etiqueta la versión aprobada en `main` y ejecuta, desde una PC con `backend/.en
    Si algo falla, se detiene antes de tocar nada.
 2. **Mantenimiento.** Activa el modo mantenimiento para todas las instancias, guarda la huella de los datos y crea `previo-publicacion-*.json.gz` en el bucket.
 3. **Migraciones** en producción.
-4. **Publicación.** Empuja la etiqueta a la rama `produccion`, Vercel la construye, y el script espera a que `/api/version` muestre el commit nuevo.
+4. **Publicación.** Exporta los archivos de la etiqueta a una carpeta temporal (solo lo confirmado en git: nunca los `.env` ni la base local), escribe el commit en `backend/VERSION` y ejecuta `vercel deploy --prod`. Vercel construye el `Dockerfile` y el script espera a que `/api/version` muestre el commit nuevo. Si la construcción falla, producción sigue con la versión anterior.
 5. **Comprobación.** Verifica que los datos y adjuntos no cambiaron (`respaldo:huella`), revisa la configuración (`despliegue:verificar`) y quita el mantenimiento.
 
 Si algo falla, la aplicación queda en mantenimiento y el script muestra cómo volver atrás:
-- **Instant Rollback** en Vercel para el código;
+- `vercel rollback` (o **Instant Rollback** en Vercel) para el código;
 - `respaldo:restaurar` para los datos;
 - `php artisan up --env=production` al terminar.
 
@@ -172,7 +172,7 @@ Para probar la restauración sin tocar producción usa `respaldo:ensayar`: inclu
 ## Lista de publicación
 
 - [ ] MySQL con las dos bases, bucket privado y variables de Production cargadas en Vercel, sin credenciales reales en Preview.
-- [ ] Dominio propio con HTTPS en Vercel; la rama de producción es `produccion`.
+- [ ] Dominio propio con HTTPS en Vercel; la PC que publica tiene la CLI de Vercel con sesión iniciada y la carpeta vinculada (`vercel link`).
 - [ ] `php artisan despliegue:verificar --env=production` sin errores.
 - [ ] Versión aprobada etiquetada y `./publicar.ps1 -Version vX.Y.Z` terminado con «publicada».
 - [ ] Prueba manual: login, adjunto descargado, movimiento registrado, reporte exportado.
