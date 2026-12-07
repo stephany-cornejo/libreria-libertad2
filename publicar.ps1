@@ -42,7 +42,9 @@ function Invoke-Nativo {
     $anterior = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $programa, $argumentos = $args
+        # @(...) para que un único argumento siga siendo una lista y no se reparta letra por letra.
+        $programa = $args[0]
+        $argumentos = @($args | Select-Object -Skip 1)
         & $programa @argumentos 2>&1 | ForEach-Object { Write-Host "$_" }
     } finally { $ErrorActionPreference = $anterior }
 }
