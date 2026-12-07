@@ -129,6 +129,8 @@ Con `-Simular` hace todo menos publicar en Vercel. Con `-SinEnsayo` omite el ens
 | `php artisan respaldo:restaurar <nombre>` | Respalda el estado actual, reemplaza los datos y cierra las sesiones. Sobre una base vacía, primero crea el esquema. |
 | `php artisan respaldo:huella --guardar=f.json` / `--comparar=f.json` | Filas y huella de cada tabla, para comprobar que nada cambió entre dos momentos. |
 
+**Sin bucket** (`RESPALDO_DISCO` vacío) la aplicación funciona igual, pero no hay respaldo automático: el cron responde 503 y los respaldos se hacen a mano. El más fácil: doble clic en [`respaldar.cmd`](../respaldar.cmd), en la raíz del repositorio, desde una PC con `backend/.env.production`. Crea `manual-*.json.gz` en `backend/storage/app/private/respaldos` y abre esa carpeta. Hazlo al menos una vez por semana y copia el archivo fuera de la PC (USB o nube).
+
 Los respaldos viajan por la conexión de Laravel, así que no hace falta `mysqldump`. Antes de restaurar se verifica su huella, y la carga se revierte si el resultado no coincide.
 
 Para probar la restauración sin tocar producción usa `respaldo:ensayar`: incluye un ciclo completo de respaldo y restauración. Conviene ejecutarlo también cada cierto tiempo, aunque no haya versión nueva.
