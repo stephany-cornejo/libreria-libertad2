@@ -14,6 +14,8 @@ if ($LASTEXITCODE) { throw 'Falló la instalación del frontend.' }
 npm.cmd run build
 if ($LASTEXITCODE) { throw 'Falló la compilación.' }
 Set-Location ../backend
+& $php artisan respaldo:crear --prefijo=previo-actualizacion
+if ($LASTEXITCODE) { throw 'No se pudo respaldar la base local antes de migrar.' }
 & $php artisan migrate --no-interaction
 if ($LASTEXITCODE) { throw 'Falló la actualización de la base local.' }
 Set-Location $PSScriptRoot

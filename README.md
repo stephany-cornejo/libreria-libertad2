@@ -36,7 +36,7 @@ php artisan db:seed --class=RolesSeeder
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-El seeder crea los roles Administrador y Empleado. En una instalación nueva, crea la primera cuenta activa con rol Administrador desde `php artisan tinker`, usando el modelo `App\Models\User` y una contraseña propia. Desde esa cuenta puedes registrar al resto de usuarios.
+El seeder crea los roles Administrador y Empleado. En una instalación nueva, crea la primera cuenta Administrador con `php artisan usuarios:crear-administrador <usuario>`, que pide la contraseña sin mostrarla. Desde esa cuenta puedes registrar al resto de usuarios.
 
 En otra terminal, desde `frontend`:
 
@@ -47,13 +47,20 @@ npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 
 Abre [Librería Independencia en localhost](http://localhost:5173) o en [127.0.0.1](http://127.0.0.1:5173). El frontend usa el mismo nombre de host para la API y las cookies de sesión. Si tu archivo `.env` define `SANCTUM_STATEFUL_DOMAINS`, incluye `localhost:5173` y `127.0.0.1:5173` en la lista.
 
+Para probar la versión compilada como en producción, ejecuta `npm run build` en `frontend`. El build se genera en `backend/public/spa` y queda disponible en [127.0.0.1:8000](http://127.0.0.1:8000), servido por Laravel.
+
 ## Datos de demostración
 
-En la rama `feature/stephany-datos-inventario`, ejecuta desde `backend`:
+Las migraciones no cargan ni borran datos de inventario. Para cargar los datos demo, con un Administrador activo ya creado, ejecuta desde `backend`:
 
 ```powershell
-php artisan migrate
-php artisan db:seed --class=InventarioSeeder
+php artisan inventario:cargar-demo
 ```
 
-La carga incluye 12 categorías, 15 proveedores, 120 productos y 360 movimientos. Puede ejecutarse de nuevo sin duplicar registros ni volver a ajustar el stock. Conserva los usuarios y roles existentes.
+La carga incluye 12 categorías, 15 proveedores, 120 productos y 360 movimientos. Puede ejecutarse de nuevo sin duplicar registros ni volver a ajustar el stock, y conserva los usuarios y roles existentes. Con `--reemplazar`, primero respalda la base y luego borra el inventario actual (también los adjuntos) antes de cargar. El comando se niega a correr en producción.
+
+## Respaldos y publicación
+
+`actualizar.ps1` respalda la base local antes de migrar. Los respaldos quedan en `backend/storage/app/private/respaldos` y se restauran con `php artisan respaldo:restaurar <archivo>`.
+
+La aplicación se publica en Vercel con MySQL externo y respaldos en un bucket S3. Para instalarla y publicar versiones, sigue [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md). Las versiones aprobadas se publican con `./publicar.ps1 -Version vX.Y.Z`.

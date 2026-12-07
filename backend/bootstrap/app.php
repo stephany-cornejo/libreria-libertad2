@@ -14,10 +14,14 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
+        $middleware->throttleApi();
+        $middleware->append(\App\Http\Middleware\SeguridadHttp::class);
+        // Con el modo mantenimiento activo, el script de publicación sigue consultando la versión.
+        $middleware->preventRequestsDuringMaintenance(except: ['api/version']);
 
         $middleware->alias([
-        'rol' => \App\Http\Middleware\VerificarRol::class,
-    ]);
+            'rol' => \App\Http\Middleware\VerificarRol::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
