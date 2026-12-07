@@ -58,7 +58,10 @@ $entorno = Join-Path $PSScriptRoot 'backend/.env.production'
 if (!(Test-Path $entorno)) { throw 'Falta backend/.env.production. Ejecuta vercel env pull backend/.env.production --environment=production y completa los valores Secret (docs/DESPLIEGUE.md).' }
 $url = ((Get-Content $entorno | Where-Object { $_ -match '^APP_URL=' }) -replace '^APP_URL=', '').Trim('"', ' ').TrimEnd('/')
 if ($url -notmatch '^https://') { throw "APP_URL de backend/.env.production debe usar https:// ($url)." }
-$sinCompletar = Get-Content $entorno | Where-Object { $_ -match '^(APP_KEY|CRON_SECRET|DB_HOST|DB_USERNAME|DB_PASSWORD|RESPALDO_S3_KEY|RESPALDO_S3_SECRET)=\s*("?\[SENSITIVE\]"?)?\s*$' } | ForEach-Object { ($_ -split '=')[0] }
+$requeridas = 'APP_KEY|CRON_SECRET|DB_HOST|DB_USERNAME|DB_PASSWORD'
+# Las claves del bucket solo hacen falta si hay bucket (RESPALDO_DISCO con valor).
+if (Get-Content $entorno | Where-Object { $_ -match '^RESPALDO_DISCO=\s*"?[^"\s]+' }) { $requeridas += '|RESPALDO_S3_KEY|RESPALDO_S3_SECRET' }
+$sinCompletar = Get-Content $entorno | Where-Object { $_ -match "^($requeridas)=\s*(`"?\[SENSITIVE\]`"?)?\s*$" } | ForEach-Object { ($_ -split '=')[0] }
 if ($sinCompletar) { throw "Completa en backend/.env.production los valores reales de: $($sinCompletar -join ', ') (vercel env pull no trae los valores Secret)." }
 $proyectoVercel = Join-Path $PSScriptRoot '.vercel/project.json'
 if (!$Simular) {

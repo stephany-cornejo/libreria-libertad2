@@ -65,8 +65,10 @@ class VerificarDespliegue extends Command
         $almacen = app(\App\Services\AlmacenRespaldos::class);
         try {
             $externo = $almacen->externo();
-            $this->revisar('Disco externo de respaldos', $externo !== null, (string) config('respaldo.disco'),
-                'RESPALDO_DISCO=respaldos y RESPALDO_S3_*: el disco del contenedor no conserva archivos');
+            // Sin bucket la aplicación funciona, pero no hay respaldo automático: los respaldos
+            // se hacen a mano desde una PC (respaldo:crear --env=production) y quedan en esa PC.
+            $this->revisar('Disco externo de respaldos', $externo !== null, $externo ? (string) config('respaldo.disco') : 'sin bucket: respaldos manuales desde la PC',
+                'RESPALDO_DISCO=respaldos y RESPALDO_S3_*: el disco del contenedor no conserva archivos', aviso: true);
             $ultimo = $externo ? $almacen->ultimo() : null;
             $this->revisar('Respaldo de las últimas 26 h', $ultimo !== null && $ultimo > time() - 26 * 3600,
                 $ultimo ? 'último: '.date('Y-m-d H:i', $ultimo) : 'ninguno', 'revisa el Vercel Cron de /api/cron/respaldo', aviso: true);
